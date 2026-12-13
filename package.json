@@ -1,0 +1,24 @@
+{
+  "name": "@vc/ftms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Bluetooth LE fitness protocols (FTMS, Heart Rate, Cycling Power, CSC, RSC, Battery) with Web Bluetooth and noble transports.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./web": "./src/transport/web.ts",
+    "./noble": "./src/transport/noble.ts",
+    "./sim": "./src/sim/index.ts"
+  },
+  "peerDependencies": {
+    "@abandonware/noble": "^1.9.2-26"
+  },
+  "peerDependenciesMeta": {
+    "@abandonware/noble": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/web-bluetooth": "^0.0.21"
+  }
+}
