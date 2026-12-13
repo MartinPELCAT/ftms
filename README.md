@@ -1,4 +1,4 @@
-# @vc/ftms
+# @veoluna/ftms
 
 Talks to Bluetooth LE smart trainers and sensors. It reads power, cadence, speed and heart rate,
 and drives the trainer's resistance (ERG and SIM modes) through the Fitness Machine Service (FTMS).
@@ -6,8 +6,12 @@ and drives the trainer's resistance (ERG and SIM modes) through the Fitness Mach
 It runs in the browser over Web Bluetooth and in Node over noble. It also ships a simulated
 trainer, so you can build and test without hardware.
 
-There is no build step. The package ships its TypeScript sources: Node 24+ runs them directly, and
-Vite or any bundler handles them in the browser.
+```sh
+npm i @veoluna/ftms
+```
+
+The npm package ships compiled JavaScript with type declarations. Inside the Veoluna monorepo it is
+the workspace package `@vc/ftms`, and Node 24+ and Vite run its TypeScript sources directly.
 
 ## Supported devices
 
@@ -30,8 +34,8 @@ Only bike trainers are supported on FTMS. A treadmill, rower or cross trainer co
 Pick a transport, then ask for a device:
 
 ```ts
-import { FitnessMachine, HeartRateMonitor } from "@vc/ftms";
-import { WebBluetoothAdapter } from "@vc/ftms/web";
+import { FitnessMachine, HeartRateMonitor } from "@veoluna/ftms";
+import { WebBluetoothAdapter } from "@veoluna/ftms/web";
 
 const adapter = new WebBluetoothAdapter();
 
@@ -55,7 +59,7 @@ npm i @abandonware/noble
 ```
 
 ```ts
-import { NobleAdapter } from "@vc/ftms/noble";
+import { NobleAdapter } from "@veoluna/ftms/noble";
 
 const trainer = await FitnessMachine.request(new NobleAdapter(), { timeoutMs: 15_000 });
 ```
@@ -105,11 +109,11 @@ write. `FitnessMachine` handles that for you:
 
 ## Simulator
 
-`@vc/ftms/sim` gives you an adapter backed by virtual devices. They speak the same bytes as real
+`@veoluna/ftms/sim` gives you an adapter backed by virtual devices. They speak the same bytes as real
 hardware, so everything above runs unchanged.
 
 ```ts
-import { SimulatedAdapter } from "@vc/ftms/sim";
+import { SimulatedAdapter } from "@veoluna/ftms/sim";
 
 const adapter = SimulatedAdapter.withDefaultDevices();
 adapter.trainer.setRiderPower(180); // what the virtual legs push in SIM mode
@@ -142,7 +146,7 @@ The codecs are plain functions over `DataView` and don't need a connection. They
 replaying a capture or writing your own device class:
 
 ```ts
-import { decodeIndoorBikeData, ControlPoint, hex } from "@vc/ftms";
+import { decodeIndoorBikeData, ControlPoint, hex } from "@veoluna/ftms";
 
 decodeIndoorBikeData(new DataView(packet.buffer));
 hex(ControlPoint.setTargetPower(200)); // "05 c8 00"
@@ -164,6 +168,16 @@ node --test test/
 ```
 
 They run against the simulator and need no Bluetooth adapter.
+
+## Publishing
+
+```sh
+npm run build                          # compiles to dist/ and writes dist/package.json
+npm publish ./dist --access public
+```
+
+Publish `dist/`, never this folder: Node refuses to run `.ts` files from `node_modules`. Bump
+`version` in `package.json` before each publish.
 
 ## Known limits
 
