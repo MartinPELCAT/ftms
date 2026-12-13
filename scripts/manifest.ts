@@ -2,7 +2,7 @@
 // which Node refuses to run from node_modules, so dist/ gets its own manifest pointing at the
 // compiled JavaScript.
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 /** The monorepo keeps its @vc/ name; npm only publishes under a scope you own. */
 const NPM_NAME = "@veoluna/ftms";
@@ -24,7 +24,25 @@ const exports = Object.fromEntries(
   }),
 );
 
-const published = { ...workspace, name: NPM_NAME, exports };
+// TypeScript's legacy "node" resolution ignores "exports"; typesVersions points it at the subpath types.
+const typesVersions = {
+  "*": Object.fromEntries(
+    Object.entries(exports)
+      .filter(([entry]) => entry !== ".")
+      .map(([entry, target]) => [entry.slice("./".length), [target.types]]),
+  ),
+};
+
+// tsc rewrites ".ts" import paths in the JavaScript only; TypeScript before 5.0 cannot follow them in
+// the declarations.
+for (const file of readdirSync("dist", { recursive: true, encoding: "utf8" })) {
+  if (!file.endsWith(".d.ts")) continue;
+  const text = readFileSync(`dist/${file}`, "utf8").replace(/(["']\.\.?\/[^"']+)\.ts(["'])/g, "$1.js$2");
+  assert.doesNotMatch(text, /\.ts["']/, `dist/${file} still imports a .ts path`);
+  writeFileSync(`dist/${file}`, text);
+}
+
+const published = { ...workspace, name: NPM_NAME, exports, typesVersions };
 delete published.private;
 delete published.scripts;
 delete published.devDependencies;

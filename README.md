@@ -10,6 +10,9 @@ trainer, so you can build and test without hardware.
 npm i @veoluna/ftms
 ```
 
+The types come with the package. TypeScript 5.7 or newer works with any `moduleResolution`; older
+versions need `"skipLibCheck": true`, because the declarations use the generic `Uint8Array<ArrayBuffer>`.
+
 The npm package ships compiled JavaScript with type declarations. Inside the Veoluna monorepo it is
 the workspace package `@vc/ftms`, and Node 24+ and Vite run its TypeScript sources directly.
 
