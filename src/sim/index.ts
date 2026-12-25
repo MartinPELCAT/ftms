@@ -1,10 +1,10 @@
 import { BleError, type BleAdapter, type BleDevice, type RequestDeviceOptions } from "../transport.ts";
 import { normalizeUuid } from "../uuids.ts";
 import type { VirtualDevice } from "./gatt.ts";
-import { VirtualHeartRateMonitor, VirtualTrainer } from "./VirtualTrainer.ts";
+import { VirtualHeartRateMonitor, VirtualPowerPedals, VirtualTrainer } from "./VirtualTrainer.ts";
 
 export { VirtualDevice, VirtualCharacteristic, VirtualService } from "./gatt.ts";
-export { VirtualTrainer, VirtualHeartRateMonitor, type TrainerMode, type VirtualTrainerOptions } from "./VirtualTrainer.ts";
+export { VirtualTrainer, VirtualHeartRateMonitor, VirtualPowerPedals, type TrainerMode, type VirtualTrainerOptions } from "./VirtualTrainer.ts";
 
 /**
  * A BleAdapter backed by virtual devices. requestDevice() resolves to the first
@@ -18,11 +18,12 @@ export class SimulatedAdapter implements BleAdapter {
     this.devices = devices;
   }
 
-  /** A trainer plus a heart-rate strap that follows the trainer's power. */
-  static withDefaultDevices(options: { manualClock?: boolean } = {}): SimulatedAdapter & { trainer: VirtualTrainer; hrm: VirtualHeartRateMonitor } {
+  /** A trainer, a heart-rate strap that follows its power, and pedals that read what reaches it before the chain's losses. */
+  static withDefaultDevices(options: { manualClock?: boolean } = {}): SimulatedAdapter & { trainer: VirtualTrainer; hrm: VirtualHeartRateMonitor; pedals: VirtualPowerPedals } {
     const trainer = new VirtualTrainer({ manualClock: options.manualClock });
     const hrm = new VirtualHeartRateMonitor(() => trainer.power);
-    return Object.assign(new SimulatedAdapter([trainer, hrm]), { trainer, hrm });
+    const pedals = new VirtualPowerPedals(() => ({ power: trainer.power / 0.975, cadence: trainer.riderPower > 0 ? trainer.riderCadence : 0 }));
+    return Object.assign(new SimulatedAdapter([trainer, hrm, pedals]), { trainer, hrm, pedals });
   }
 
   async isAvailable(): Promise<boolean> {

@@ -9,7 +9,7 @@ import {
   encodeSupportedResistanceLevelRange,
   type IndoorBikeSimulation,
 } from "../codecs/ftms.ts";
-import { encodeHeartRateMeasurement } from "../codecs/sensors.ts";
+import { encodeCscMeasurement, encodeCyclingPowerMeasurement, encodeHeartRateMeasurement } from "../codecs/sensors.ts";
 import { ByteWriter, toFixed } from "../bytes.ts";
 import { Characteristics, Services } from "../uuids.ts";
 import { VirtualDevice, type VirtualCharacteristic } from "./gatt.ts";
@@ -281,5 +281,46 @@ export class VirtualHeartRateMonitor extends VirtualDevice {
     this.measurement.notify(
       encodeHeartRateMeasurement({ heartRate: Math.round(this.heartRate), sensorContact: true, rrIntervals: [rr] }),
     );
+  }
+}
+
+/** Virtual power pedals: power and crank turns of a supplied rider, on the power and the cadence services. */
+export class VirtualPowerPedals extends VirtualDevice {
+  private readonly rider: () => { power: number; cadence: number };
+  private readonly power: VirtualCharacteristic;
+  private readonly cadence: VirtualCharacteristic;
+  private readonly tickMs: number;
+  private turns = 0;
+  /** Seconds since the start, for the time of the last whole turn (1/1024 s). */
+  private elapsed = 0;
+  private timer: ReturnType<typeof setInterval> | undefined;
+
+  constructor(rider: () => { power: number; cadence: number }, options: { id?: string; name?: string; tickMs?: number } = {}) {
+    super(options.id ?? "virtual-pedals", options.name ?? "Virtual Pedals");
+    this.rider = rider;
+    this.tickMs = options.tickMs ?? 500;
+    const notify = { notify: true };
+    this.power = this.addService(Services.CyclingPower, [{ uuid: Characteristics.CyclingPowerMeasurement, properties: notify }]).get(Characteristics.CyclingPowerMeasurement)!;
+    this.cadence = this.addService(Services.CyclingSpeedAndCadence, [{ uuid: Characteristics.CscMeasurement, properties: notify }]).get(Characteristics.CscMeasurement)!;
+  }
+
+  protected override onConnect(): void {
+    this.timer ??= setInterval(() => this.tick(this.tickMs / 1000), this.tickMs);
+    (this.timer as { unref?: () => void }).unref?.();
+  }
+
+  protected override onDisconnected(): void {
+    clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  tick(dt: number): void {
+    const { power, cadence } = this.rider();
+    this.turns += (cadence / 60) * dt;
+    this.elapsed += dt;
+    const sinceTurn = cadence > 0 ? ((this.turns % 1) * 60) / cadence : 0;
+    const crank = { cumulativeRevolutions: Math.floor(this.turns), lastEventTime: Math.round(Math.max(0, this.elapsed - sinceTurn) * 1024) };
+    this.power.notify(encodeCyclingPowerMeasurement({ instantaneousPower: power, crank }));
+    this.cadence.notify(encodeCscMeasurement({ crank }));
   }
 }

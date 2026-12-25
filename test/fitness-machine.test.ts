@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ControlPointError, FitnessMachine, HeartRateMonitor, ResultCode, type IndoorBikeSnapshot } from "../src/index.ts";
-import { SimulatedAdapter, VirtualTrainer } from "../src/sim/index.ts";
+import { ControlPointError, CyclingPowerMeter, FitnessMachine, HeartRateMonitor, ResultCode, type IndoorBikeSnapshot } from "../src/index.ts";
+import { SimulatedAdapter, VirtualPowerPedals, VirtualTrainer } from "../src/sim/index.ts";
 
 async function setup(options: ConstructorParameters<typeof VirtualTrainer>[0] = {}) {
   const trainer = new VirtualTrainer({ manualClock: true, ...options });
@@ -108,4 +108,13 @@ test("heart rate monitor follows trainer power", async () => {
   assert.ok(values[0]! >= 60 && values[0]! < 200);
   assert.equal(await hrm.readBatteryLevel(), 87);
   await hrm.disconnect();
+});
+
+test("power meter: watts, and the cadence worked out from the crank's turns", async () => {
+  const pedals = new VirtualPowerPedals(() => ({ power: 212, cadence: 85 }), { tickMs: 60_000 });
+  const meter = await CyclingPowerMeter.connect(pedals);
+  for (let i = 0; i < 12; i++) pedals.tick(0.5);
+  assert.equal(meter.latest!.power, 212);
+  assert.ok(Math.abs(meter.latest!.cadence! - 85) < 1, `cadence ${meter.latest!.cadence}`);
+  await meter.disconnect();
 });
